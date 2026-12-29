@@ -1133,3 +1133,67 @@ body.res #reservas {
   grid-column: 1/-1;
   font-weight: 400;
 }
+
+/* Tela de administração centralizada */
+#admin > .in {
+  max-width: 1080px;
+}
+#admin h2,
+#adm-so,
+#adm-erro,
+#adm-painel > h3,
+#adm-painel > p,
+#adm-topo h3,
+#eq > h3,
+#eq > p,
+#eq h4,
+#eq-novo > p,
+#zap-lista > p,
+.totais > div {
+  text-align: center;
+}
+#admin p {
+  margin-inline: auto;
+}
+#adm-login {
+  margin: 28px auto 0;
+  padding: clamp(22px, 5vw, 36px);
+  background: var(--tint);
+  border-radius: 12px;
+}
+#adm-login h3,
+#adm-login p {
+  text-align: center;
+}
+#adm-painel > .linha:first-child {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+#zap-form,
+#zap-lista,
+#eq {
+  margin-inline: auto;
+}
+#adm-topo {
+  flex-direction: column;
+  align-items: center;
+}
+#adm-topo > div:last-child {
+  width: min(100%, 420px);
+}
+#adm-topo label {
+  width: 100%;
+}
+#adm-compras > p {
+  text-align: center;
+}
+#admin .bus {
+  margin-inline: auto;
+}
+#adm-mapa .duas > div:first-child {
+  text-align: center;
+}
+#adm-mapa .legenda {
+  justify-content: center;
+}
