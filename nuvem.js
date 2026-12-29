@@ -97,13 +97,25 @@ window.iniciaNuvem = async (cfg) => {
     ouveTodas: (max, fn, erro) =>
       F.onSnapshot(F.query(compras, F.orderBy("em", "desc"), F.limit(max)), (s) => fn(lista(s)), erro),
     // Grava a compra e reserva as poltronas juntas: ou tudo dá certo, ou nada é gravado.
+    // Cada conta tem 3 vagas para compras sem pagamento.
     async compra(dados, vagas) {
       const nova = F.doc(compras);
       await F.runTransaction(db, async (tx) => {
         const refs = vagas.map((v) => F.doc(lugares, v.viagem + "_" + v.n));
         for (const s of await Promise.all(refs.map((r) => tx.get(r))))
           if (s.exists()) throw Object.assign(new Error("Poltrona ocupada"), { code: "poltrona-ocupada" });
-        tx.set(nova, { ...dados, lugares: refs.map((r) => r.id), sit: "aguardando", em: F.serverTimestamp() });
+        let vaga = 0;
+        for (const n of [1, 2, 3]) {
+          const r = await tx.get(F.doc(db, "reservas", dados.uid + "_" + n));
+          const c = r.exists() ? (await tx.get(F.doc(compras, r.data().c))).data() : null;
+          if (!c || c.sit !== "aguardando" || c.ini < Date.now() - 6e4) {
+            vaga = n;
+            break;
+          }
+        }
+        if (!vaga) throw Object.assign(new Error("Muitas reservas"), { code: "limite" });
+        tx.set(nova, { ...dados, vaga, lugares: refs.map((r) => r.id), sit: "aguardando", em: F.serverTimestamp() });
+        tx.set(F.doc(db, "reservas", dados.uid + "_" + vaga), { c: nova.id });
         refs.forEach((r, i) => tx.set(r, { ...vagas[i], c: nova.id }));
       });
       return nova.id;

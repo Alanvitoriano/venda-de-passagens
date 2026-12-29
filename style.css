@@ -1197,3 +1197,12 @@ body.res #reservas {
 #adm-mapa .legenda {
   justify-content: center;
 }
+#admin #zap-form[hidden] {
+  display: none;
+}
+#adm-velhas .envio {
+  text-align: center;
+}
+#adm-velhas .acts {
+  justify-content: center;
+}

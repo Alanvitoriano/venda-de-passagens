@@ -17,7 +17,7 @@
     Leito: { m: 1.95, l: 9, c: 3, t: "Poltrona larga e manta" },
   };
   const TAXA = 890,
-    MAX = 5,
+    MAX = 4,
     R = (n) => (n / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   const iso = (d) =>
     [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join(
@@ -28,8 +28,10 @@
     d.setDate(d.getDate() + n);
     return iso(d);
   };
-  const hm = (t) => new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
-    dia = (t) => new Date(t).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+  // Horários sempre em Brasília, mesmo que o aparelho esteja em outro fuso.
+  const timeZone = "America/Sao_Paulo";
+  const hm = (t) => new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone }),
+    dia = (t) => new Date(t).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone });
   const rnd = (s) => {
     let h = 2166136261;
     for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
@@ -196,7 +198,7 @@
     t.legs
       .map(
         (l) =>
-          `*${l.de} → ${l.para}*\n${new Date(l.ini).toLocaleDateString("pt-BR")}, saída ${hm(l.ini)}, ${l.cl}\n` +
+          `*${l.de} → ${l.para}*\n${new Date(l.ini).toLocaleDateString("pt-BR", { timeZone })}, saída ${hm(l.ini)}, ${l.cl}\n` +
           l.seats.map((n, i) => `Poltrona ${n}: ${t.nomes[i] || ""}`).join("\n"),
       )
       .join("\n\n");
@@ -229,7 +231,7 @@
             .map((n, i) => `${n} (${t.legs.map((l, j) => (j ? "volta " : "ida ") + l.seats[i]).join(", ")})`)
             .join("; "),
           viagem: t.legs
-            .map((l) => `${l.de} → ${l.para}, ${new Date(l.ini).toLocaleDateString("pt-BR")} ${hm(l.ini)}, ${l.cl}`)
+            .map((l) => `${l.de} → ${l.para}, ${new Date(l.ini).toLocaleDateString("pt-BR", { timeZone })} ${hm(l.ini)}, ${l.cl}`)
             .join("; "),
           pagamento: PAG[t.pag],
           total: R(t.total),
@@ -270,7 +272,9 @@
   function viagens(de, para, data, passadas) {
     const a = C[de],
       b = C[para],
-      km = Math.hypot((a[0] - b[0]) * 111, (a[1] - b[1]) * 103) * 1.22,
+      x = (a[0] - b[0]) * 111,
+      y = (a[1] - b[1]) * 103,
+      km = Math.sqrt(x * x + y * y),
       r = rnd(de + para + data),
       ks = Object.keys(K);
     return [
@@ -284,12 +288,14 @@
     ]
       .map(([h, m], i) => {
         const [y, mo, d] = data.split("-").map(Number),
-          ini = new Date(y, mo - 1, d, h, m).getTime(),
+          ini = Date.UTC(y, mo - 1, d, h + 3, m),
           cl = ks[[0, 1, 0, 1, 2, 0, 2][i]],
           k = K[cl],
           id = [de, para, data, h].join("|");
-        const tar = Math.round((km * 0.27 + 18) * k.m * (0.92 + r() * 0.2)) * 100 - 10,
-          dur = Math.round((km / 66 + r() * 0.5) * 12) * 5,
+        r();
+        // Mesma conta das regras do Firestore: se mudar aqui, mude lá, ou as compras serão recusadas.
+        const tar = Math.round((km * 0.3294 + 18) * k.m) * 100 - 10,
+          dur = Math.round((km * 1.22 / 66 + r() * 0.5) * 12) * 5,
           oc = [];
         const cheio = 0.25 + r() * 0.6;
         for (let n = 1; n <= k.l * k.c; n++) if (r() < cheio) oc.push(n);
@@ -316,7 +322,7 @@
   const durTxt = (m) => (Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "")).replace(/ /g, "\u00a0");
   const cheg = (t) => {
     const n = Math.round(
-      (new Date(t.fim).setHours(0, 0, 0, 0) - new Date(t.ini).setHours(0, 0, 0, 0)) / 864e5,
+      Math.floor((t.fim - 108e5) / 864e5) - Math.floor((t.ini - 108e5) / 864e5),
     );
     return hm(t.fim) + (n ? ` <small>+${n} dia${n > 1 ? "s" : ""}</small>` : "");
   };
@@ -356,7 +362,7 @@
       if (S.o === "preco") ts.sort((a, b) => a.tar - b.tar);
       if (S.o === "dur") ts.sort((a, b) => a.dur - b.dur);
       return (
-        `<div class="linha"><div><h2 tabindex="-1">${vb ? "Volta: " : ""}${de} → ${pa}</h2><p>${dia(new Date(dt + "T12:00").getTime())}</p></div><div><label>Classe<select id="f-classe"><option value="">Todas</option>${Object.keys(
+        `<div class="linha"><div><h2 tabindex="-1">${vb ? "Volta: " : ""}${de} → ${pa}</h2><p>${dia(new Date(dt + "T12:00-03:00").getTime())}</p></div><div><label>Classe<select id="f-classe"><option value="">Todas</option>${Object.keys(
           K,
         )
           .map((k) => `<option ${S.f === k ? "selected" : ""}>${k}</option>`)
@@ -567,6 +573,7 @@
     $("ida").value = S.q.ida;
     $("volta").value = S.q.volta;
     $("ida").min = mais(0);
+    $("ida").max = $("volta").max = mais(330);
     $("volta").min = S.q.ida;
   }
 
@@ -673,9 +680,15 @@
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase();
+  const vencidas = () => vendas().filter((t) => t.sit === "aguardando" && t.em && t.em < Date.now() - 864e5);
   function admCompras() {
     const b = chao(A.busca.trim()),
       ls = vendas().filter((t) => !b || chao(t.cod + " " + t.nomes.join(" ") + " " + (t.zap ? t.zap + " " + zapTxt(t.zap) : "")).includes(b));
+    // Reservas antigas sem pagamento seguram poltronas à toa.
+    const velhas = temFb ? vencidas() : [];
+    $("adm-velhas").innerHTML = velhas.length
+      ? `<div class="envio"><b>${velhas.length === 1 ? "1 compra está" : velhas.length + " compras estão"} há mais de 24 horas sem pagamento</b><p>${A.velhas ? "Cancelar todas e liberar as poltronas? Não dá para desfazer." : "Elas seguram poltronas que poderiam ser vendidas."}</p><div class="acts">${A.velhas ? '<button class="go" data-velhas="sim">Confirmar cancelamento</button><button data-velhas="nao">Manter</button>' : '<button data-velhas="ver">Cancelar e liberar poltronas</button>'}</div></div>`
+      : "";
     $("adm-compras").innerHTML = ls.length
       ? `<div class="rola"><table><thead><tr><th>Código</th><th>Passageiros</th><th>Viagem e poltronas</th><th>Pagamento</th><th>Situação</th></tr></thead><tbody>${ls
           .map((t) => {
@@ -684,9 +697,9 @@
             return `<tr class="${t.canc ? "cancelada" : ""}"><td><b>${cod}</b><br><small>${t.em ? new Date(t.em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "Data não registrada"}</small></td><td data-t="Passageiros">${t.nomes.map(esc).join("<br>")}<br>${t.zap ? `<small>${zapTxt(t.zap)}</small><br>${chama(t)}` : "<small>WhatsApp não informado</small>"}</td><td data-t="Viagem e poltronas">${t.legs
               .map(
                 (l) =>
-                  `<div class="trecho">${esc(l.de)} → ${esc(l.para)}<br><small>${new Date(l.ini).toLocaleDateString("pt-BR")}, ${hm(l.ini)}, ${esc(l.cl)}, poltrona${l.seats.length > 1 ? "s" : ""} ${l.seats.map(esc).join(", ")}</small>${l.id ? `<br><button class="mini" data-aver="${esc(l.id)}" data-n="${t.canc ? 0 : +l.seats[0]}">Ver no ônibus</button>` : ""}</div>`,
+                  `<div class="trecho">${esc(l.de)} → ${esc(l.para)}<br><small>${new Date(l.ini).toLocaleDateString("pt-BR", { timeZone })}, ${hm(l.ini)}, ${esc(l.cl)}, poltrona${l.seats.length > 1 ? "s" : ""} ${l.seats.map(esc).join(", ")}</small>${l.id ? `<br><button class="mini" data-aver="${esc(l.id)}" data-n="${t.canc ? 0 : +l.seats[0]}">Ver no ônibus</button>` : ""}</div>`,
               )
-              .join("")}</td><td data-t="Pagamento">${R(t.total)}<br><small>${PAG[t.pag] || ""}</small>${temFb && !t.canc && !confere(t) ? '<br><b class="alerta">Valor ou viagem diferente da tabela atual. Confira antes de aceitar.</b>' : ""}</td><td data-t="Situação">${
+              .join("")}</td><td data-t="Pagamento">${R(t.total)}<br><small>${PAG[t.pag] || ""}</small>${temFb && t.sit === "aguardando" && !confere(t) ? '<br><b class="alerta">Valor ou viagem diferente da tabela atual. Confira antes de aceitar.</b>' : ""}</td><td data-t="Situação">${
               t.canc
                 ? `${selo(t) || "Cancelada"}<br><small>${temFb ? (t.pagoAntes ? `Já estava paga. Devolver ${R(dev)}` : "Sem pagamento a devolver") : `Reembolso simulado de ${R(dev)}`}</small>`
                 : A.conf === t.cod
@@ -853,7 +866,10 @@
       eqConf = "";
       $("eq-msg").textContent = "";
     }
-    if (admOk) admEquipe();
+    if (admOk) {
+      admEquipe();
+      admZaps();
+    }
     if (!admOk && paraTodas) {
       paraTodas();
       paraTodas = null;
@@ -869,8 +885,8 @@
       criar = admins?.length === 0,
       er = !/^\S+@\S+\.\S+$/.test(email)
         ? "Escreva um e-mail válido."
-        : criar && senha.length < 8
-          ? "Use uma senha com 8 caracteres ou mais."
+        : criar && senha.length < 10
+          ? "Use uma senha com 10 caracteres ou mais."
           : criar && senha !== $("adm-senha2").value
             ? "As duas senhas estão diferentes."
             : !senha
@@ -916,9 +932,11 @@
     $("zap-estado").innerHTML = auto
       ? "<b>Envio automático ligado.</b>"
       : "<b>Envio automático desligado.</b> Falta configurar o servidor. Enquanto isso, o cliente vê um botão para enviar pelo WhatsApp dele.";
+    const mexe = !temFb || ehMaster(usuario?.uid);
+    $("zap-form").hidden = !mexe;
     $("zap-lista").innerHTML =
       (zaps.length
-        ? `<ul class="zaps">${zaps.map((z, i) => `<li><span><b>${esc(z.nome || "Atendente")}</b><br>${zapTxt(z.num)}</span><span><button class="mini" data-zdel="${i}">Remover</button></span></li>`).join("")}</ul>`
+        ? `<ul class="zaps">${zaps.map((z, i) => `<li><span><b>${esc(z.nome || "Atendente")}</b><br>${zapTxt(z.num)}</span><span>${mexe ? `<button class="mini" data-zdel="${i}">Remover</button>` : ""}</span></li>`).join("")}</ul>`
         : "<p>Nenhum número cadastrado. As compras não são enviadas por WhatsApp.</p>") +
       (igual
         ? ""
@@ -1094,6 +1112,11 @@
           $("eq-msg").textContent = "Não foi possível enviar o e-mail. Tente de novo em alguns minutos.";
         },
       );
+    if (d.velhas) {
+      A.velhas = d.velhas === "ver";
+      if (d.velhas === "sim") grava(Promise.all(vencidas().map((t) => nuvem.cancela(t))));
+      admCompras();
+    }
     if (d.asit) grava(nuvem.situacao(d.asit, d.v));
     if (d.asim) {
       const t = vendas().find((x) => x.cod === d.asim);
@@ -1154,6 +1177,8 @@
         ? "Escolha um destino diferente da origem."
         : !q.ida || q.ida < mais(0)
           ? "Escolha uma data de ida a partir de hoje."
+          : q.ida > mais(330) || q.volta > mais(330)
+            ? "Escolha uma data nos próximos 11 meses."
           : q.volta && q.volta < q.ida
             ? "A volta precisa ser depois da ida."
             : "";
@@ -1222,6 +1247,7 @@
       try {
         const vagas = vagasDe(nova.legs),
           { em, ...dados } = nova;
+        dados.legs = nova.legs.map((l) => ({ ...l, v: slug(l.id) }));
         const id = await nuvem.compra({ ...dados, uid, ini: nova.legs[0].ini }, vagas);
         Object.assign(nova, { id, uid, sit: "aguardando", lugares: vagas.map((v) => v.viagem + "_" + v.n) });
         perfil = { nome: perfil.nome || nova.nomes[0], zap };
@@ -1233,8 +1259,10 @@
         $("erro2").textContent =
           x.code === "poltrona-ocupada"
             ? "Uma das poltronas acabou de ser vendida. Toque em Recomeçar escolha."
+            : x.code === "limite"
+              ? "Você já tem 3 compras aguardando pagamento. Pague ou cancele uma delas para comprar de novo."
             : /permission-denied/.test(x.code || "")
-              ? "O Firebase recusou a compra. Confira se as regras novas foram publicadas."
+              ? "A compra foi recusada. Atualize a página e escolha a viagem de novo. Se continuar, fale com a empresa."
               : "Não foi possível concluir. Confira a internet e tente de novo.";
         return;
       }
