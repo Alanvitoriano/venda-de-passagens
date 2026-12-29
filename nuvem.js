@@ -10,6 +10,7 @@ window.iniciaNuvem = async (cfg) => {
   await auth.authStateReady();
   const zap = F.doc(db, "config", "whatsapp"),
     adm = F.doc(db, "config", "admin"),
+    equipe = F.doc(db, "config", "equipe"),
     compras = F.collection(db, "compras"),
     lugares = F.collection(db, "lugares"),
     lista = (s) =>
@@ -45,6 +46,43 @@ window.iniciaNuvem = async (cfg) => {
       }
       await F.setDoc(adm, { uids: [r.user.uid] });
     },
+    // Nome e e-mail de cada administrador: { uid: { nome, email } }
+    ouveEquipe: (fn, erro) => F.onSnapshot(equipe, (s) => fn(s.data() || {}), erro),
+    // Cria a conta de um novo administrador e manda o e-mail para ele escolher a senha.
+    // uid vem preenchido quando a pessoa já foi administradora antes.
+    async novoAdmin({ nome, email, uid }) {
+      const inclui = (id) => {
+        const b = F.writeBatch(db),
+          eu = auth.currentUser;
+        b.set(equipe, { [eu.uid]: { email: eu.email }, [id]: { nome, email } }, { merge: true });
+        b.update(adm, { uids: F.arrayUnion(id) });
+        return b.commit();
+      };
+      if (uid) await inclui(uid);
+      else {
+        // Uma segunda conexão cria a conta sem tirar você da sua.
+        const app2 = A.initializeApp(cfg, "novo-admin"),
+          auth2 = U.initializeAuth(app2, { persistence: U.inMemoryPersistence });
+        try {
+          const senha = Array.from(crypto.getRandomValues(new Uint32Array(6)), (n) => n.toString(36)).join("-") + "Aa1!",
+            r = await U.createUserWithEmailAndPassword(auth2, email, senha);
+          try {
+            await inclui(r.user.uid);
+          } catch (e) {
+            await r.user.delete().catch(() => {});
+            throw e;
+          }
+        } finally {
+          await A.deleteApp(app2).catch(() => {});
+        }
+      }
+      return U.sendPasswordResetEmail(auth, email).then(
+        () => true,
+        (e) => (console.error(e), false),
+      );
+    },
+    mandaSenha: (email) => U.sendPasswordResetEmail(auth, email),
+    tiraAdmin: (uid) => F.updateDoc(adm, { uids: F.arrayRemove(uid) }),
     ouveZaps: (fn, erro) => F.onSnapshot(zap, (s) => fn(s.data()?.lista || []), erro),
     salvaZaps: (lista) => F.setDoc(zap, { lista }),
 

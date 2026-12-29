@@ -12,7 +12,7 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap"
     />
-    <link rel="stylesheet" href="style.css?v=3" />
+    <link rel="stylesheet" href="style.css?v=4" />
   </head>
   <body>
     <header>
@@ -271,6 +271,20 @@
           <p id="zap-erro" class="aviso" role="alert"></p>
           <div id="zap-lista"></div>
 
+          <div id="eq" hidden>
+            <h3>Administradores</h3>
+            <p>Quem está aqui vê todas as compras, marca pagamentos e pode incluir outros administradores.</p>
+            <div id="eq-lista"></div>
+            <h4>Novo administrador</h4>
+            <form id="eq-form" class="zapform" novalidate>
+              <label>Nome<input id="eq-nome" maxlength="60" autocomplete="off" /></label>
+              <label>E-mail<input id="eq-email" type="email" maxlength="120" autocomplete="off" /></label>
+              <button class="go">Criar administrador</button>
+            </form>
+            <p class="s">A pessoa recebe um e-mail para criar a própria senha.</p>
+            <p id="eq-msg" role="status"></p>
+          </div>
+
           <h3>Lugares por viagem</h3>
           <div class="filtros">
             <label>Origem<select id="adm-de"></select></label>
@@ -305,7 +319,7 @@
     ></script>
     <script src="config.js"></script>
     <script src="firebase-config.js"></script>
-    <script src="nuvem.js?v=3"></script>
-    <script src="script.js?v=3"></script>
+    <script src="nuvem.js?v=4"></script>
+    <script src="script.js?v=4"></script>
   </body>
 </html>

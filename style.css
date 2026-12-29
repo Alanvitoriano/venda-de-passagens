@@ -1101,3 +1101,19 @@ body.res #reservas {
     font-size: 15px;
   }
 }
+
+/* Administradores */
+#eq {
+  max-width: 720px;
+  margin-bottom: 44px;
+}
+#eq h4 {
+  font-size: 17px;
+  margin: 20px 0 0;
+}
+#eq-msg {
+  font-weight: 600;
+}
+#eq-msg:empty {
+  display: none;
+}

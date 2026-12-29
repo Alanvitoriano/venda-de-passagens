@@ -727,7 +727,71 @@
     if (erro !== undefined) $("adm-erro").textContent = erro;
   }
   let paraTodas = null, // desliga a escuta de todas as compras
-    paraMinhas = null;
+    paraMinhas = null,
+    paraEquipe = null,
+    equipe = {}, // nome e e-mail dos administradores
+    eqConf = ""; // administrador que está para ser retirado
+  function admEquipe() {
+    $("eq").hidden = !temFb;
+    if (!temFb || !admins) return;
+    $("eq-lista").innerHTML = `<ul class="zaps">${admins
+      .map((id, i) => {
+        const eu = id === usuario?.uid,
+          p = equipe[id] || {},
+          email = String(p.email || (eu && usuario.email) || "");
+        const acao = eu
+          ? ""
+          : i === 0
+            ? '<small>Não pode ser retirado</small>'
+            : eqConf === id
+              ? `<button class="mini go" data-eqsim="${esc(id)}">Confirmar retirada</button> <button class="mini" data-eqnao="1">Manter</button>`
+              : `${email ? `<button class="mini" data-eqsenha="${esc(email)}">Reenviar e-mail da senha</button> ` : ""}<button class="mini" data-eqtira="${esc(id)}">Retirar</button>`;
+        return `<li><span><b>${esc(p.nome || email || "Administrador")}</b>${i === 0 ? " (principal)" : ""}${eu ? " (você)" : ""}${p.nome && email ? `<br>${esc(email)}` : ""}</span><span>${acao}</span></li>`;
+      })
+      .join("")}</ul>`;
+  }
+  $("eq-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const nome = $("eq-nome").value.trim(),
+      email = $("eq-email").value.trim().toLowerCase(),
+      b = e.target.querySelector("button"),
+      antigo = Object.entries(equipe).find(([, p]) => String(p?.email || "").toLowerCase() === email)?.[0],
+      fala = (m) => ($("eq-msg").textContent = m),
+      er = !nome
+        ? "Escreva o nome do novo administrador."
+        : !/^\S+@\S+\.\S+$/.test(email)
+          ? "Escreva um e-mail válido."
+          : admins.includes(antigo) || email === usuario.email?.toLowerCase()
+            ? "Esta pessoa já é administradora."
+            : "";
+    fala(er);
+    if (er) return;
+    b.disabled = true;
+    b.textContent = "Criando…";
+    try {
+      const foi = await nuvem.novoAdmin({ nome, email, uid: antigo });
+      $("eq-form").reset();
+      fala(
+        foi
+          ? `${nome} agora é administrador. Mandamos um e-mail para ${email} criar a senha. Peça para olhar também o spam.`
+          : `${nome} agora é administrador, mas o e-mail da senha não saiu. Toque em Reenviar e-mail da senha.`,
+      );
+    } catch (x) {
+      console.error(x);
+      const c = x.code || "";
+      fala(
+        /email-already-in-use/.test(c)
+          ? "Este e-mail já tem conta de cliente no site. Use outro e-mail para a administração."
+          : /invalid-email/.test(c)
+            ? "Escreva um e-mail válido."
+            : /permission-denied/.test(c)
+              ? "O Firebase recusou. Confira se as regras novas foram publicadas."
+              : "Não foi possível criar. Confira a internet e tente de novo.",
+      );
+    }
+    b.disabled = false;
+    b.textContent = "Criar administrador";
+  };
   // Libera o painel só para quem entrou e está na lista de administradores.
   function confereAcesso() {
     if (cadastrando) return;
@@ -756,6 +820,25 @@
           $("adm-erro").textContent = "Não foi possível carregar as compras. Confira se as regras novas do Firestore foram publicadas.";
         },
       );
+    if (admOk && !paraEquipe)
+      paraEquipe = nuvem.ouveEquipe(
+        (e) => {
+          equipe = e;
+          admEquipe();
+        },
+        (e) => {
+          console.error(e);
+          paraEquipe = null;
+        },
+      );
+    if (!admOk && paraEquipe) {
+      paraEquipe();
+      paraEquipe = null;
+      equipe = {};
+      eqConf = "";
+      $("eq-msg").textContent = "";
+    }
+    if (admOk) admEquipe();
     if (!admOk && paraTodas) {
       paraTodas();
       paraTodas = null;
@@ -978,6 +1061,23 @@
       A.conf = d.acan || "";
       admCompras();
     }
+    if (d.eqtira || d.eqnao) {
+      eqConf = d.eqtira || "";
+      admEquipe();
+    }
+    if (d.eqsim) {
+      eqConf = "";
+      grava(nuvem.tiraAdmin(d.eqsim));
+      admEquipe();
+    }
+    if (d.eqsenha)
+      nuvem.mandaSenha(d.eqsenha).then(
+        () => ($("eq-msg").textContent = `E-mail enviado para ${d.eqsenha}.`),
+        (x) => {
+          console.error(x);
+          $("eq-msg").textContent = "Não foi possível enviar o e-mail. Tente de novo em alguns minutos.";
+        },
+      );
     if (d.asit) grava(nuvem.situacao(d.asit, d.v));
     if (d.asim) {
       const t = vendas().find((x) => x.cod === d.asim);
