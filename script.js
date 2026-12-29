@@ -61,6 +61,7 @@
     usuario = null,
     cadastrando = false,
     todas = [],
+    sabeUsuario = false, // o Firebase já disse se há alguém conectado?
     entrando = false, // o cliente acabou de clicar em Entrar com o Google
     perfil = {}, // nome e WhatsApp salvos na conta do cliente
     ocup = {}; // poltronas ocupadas no Firebase: { viagem: { número: bloqueada? } }
@@ -80,6 +81,8 @@
     } catch {}
   };
   leBloq();
+  if (temFb) document.body.classList.add("nuvem");
+  else $("nav-reservas").hidden = false;
   const salvaBloq = () => {
     try {
       localStorage.setItem(KEYB, JSON.stringify(bloq));
@@ -401,12 +404,12 @@
    )
    .join(
      "",
-   )}<span class="s">O pagamento é simulado. Nada será cobrado e nenhum dado de cartão é pedido.${temFb ? " A empresa marca a situação do pagamento e você acompanha em Minhas passagens." : ""}</span></div><p id="erro2" role="alert" style="color:var(--link);font-weight:600"></p></div>${resumo(S.legs, '<button class="go">Concluir demonstração</button><button type="button" data-a="refazer">Recomeçar escolha</button>')}</div></form>`;
+   )}<span class="s">O pagamento é simulado. Nada será cobrado e nenhum dado de cartão é pedido.${temFb ? " A empresa marca a situação do pagamento e você acompanha em Minhas compras." : ""}</span></div><p id="erro2" role="alert" style="color:var(--link);font-weight:600"></p></div>${resumo(S.legs, '<button class="go">Concluir demonstração</button><button type="button" data-a="refazer">Recomeçar escolha</button>')}</div></form>`;
     },
     bilhete() {
       const t = mem.find((x) => x.cod === S.cod);
       return t
-        ? `<h2 tabindex="-1">Compra de demonstração concluída</h2><p>Guarde o código. Ele também está em Minhas passagens.</p>${avisoEnvio(t)}${bilhete(t, 0)}<button class="go" data-a="nova">Comprar outra passagem</button>`
+        ? `<h2 tabindex="-1">Compra de demonstração concluída</h2><p>Guarde o código. Ele também está em Minhas compras.</p>${avisoEnvio(t)}${bilhete(t, 0)}<button class="go" data-a="nova">Comprar outra passagem</button>`
         : ((S.v = "lista"), V.lista());
     },
   };
@@ -439,15 +442,45 @@
  ${acoes ? `<div class="acts">${t.canc ? `<span>${devolve(t, dev, 1)}</span>${temFb ? "" : `<button data-del="${esc(t.cod)}">Apagar do navegador</button>`}` : conf === t.cod ? `<span>${devolve(t, dev)}</span><button class="go" data-sim="${esc(t.cod)}">Confirmar cancelamento</button><button data-nao="1">Manter passagem</button>` : fut ? `<button data-can="${esc(t.cod)}">Cancelar</button>` : `<span class="s">O prazo de ${temFb ? "cancelamento" : "reembolso"} terminou.</span>${temFb ? "" : `<button data-del="${esc(t.cod)}">Apagar do navegador</button>`}`}</div>` : ""}</div>
  <div class="can">${qr(t)}<small>Código</small><b>${esc(t.cod)}</b><small>${R(t.total)}</small><small>Demonstração: não vale para embarque</small><button data-copia="${esc(t.cod)}" style="margin-top:12px">Copiar código</button></div></div>`;
   }
+  // Compras do cliente que entrou, separadas em próximas, anteriores e canceladas.
+  const ABAS = { prox: "Próximas", ant: "Anteriores", canc: "Canceladas" };
+  const VAZIO = {
+    prox: "Você não tem viagens marcadas.",
+    ant: "As viagens que você já fez aparecem aqui.",
+    canc: "Nenhuma compra cancelada.",
+  };
+  let aba = "prox",
+    carregou = false, // a lista já chegou do Firebase?
+    recado = null; // { txt, erro }
+  const grupo = (t) => (t.canc ? "canc" : Math.max(...t.legs.map((l) => l.fim)) < Date.now() ? "ant" : "prox");
   function lista(erro) {
     conta();
-    if (temFb && !usuario) return void ($("lista").innerHTML =
-        '<p>Entre para ver suas passagens, a situação do pagamento e o QR Code.</p><div class="acts"><a class="btn vai" href="#entrar">Entrar</a></div>');
-    $("lista").innerHTML = (erro ? `<p class="aviso" role="alert">${esc(erro)}</p>` : "") + (mem.length
-      ? mem.map((t) => bilhete(t, 1)).join("")
-      : "<p><b>Nenhuma passagem ainda.</b> Quando você concluir uma compra, ela aparece aqui.</p>");
+    if (erro) recado = { txt: erro, erro: 1 };
+    if (!temFb) {
+      $("lista").innerHTML = mem.length
+        ? mem.map((t) => bilhete(t, 1)).join("")
+        : "<p><b>Nenhuma passagem ainda.</b> Quando você concluir uma compra, ela aparece aqui.</p>";
+      return;
+    }
+    $("nav-reservas").hidden = !usuario;
+    if (!usuario) return void ($("lista").innerHTML = $("res-abas").innerHTML = "");
+    $("res-texto").innerHTML =
+      `Conta de <b>${esc(usuario.displayName || usuario.email || "cliente")}</b>. Só você e a empresa veem estas compras.`;
+    if (!carregou && !recado) return void ($("lista").innerHTML = "<p>Carregando suas compras…</p>");
+    const ls = mem.filter((t) => grupo(t) === aba);
+    if (aba !== "canc") ls.sort((a, b) => (aba === "prox" ? 1 : -1) * (a.legs[0]?.ini - b.legs[0]?.ini));
+    $("res-abas").innerHTML = `<div class="abas" role="group" aria-label="Filtrar compras">${Object.entries(ABAS)
+      .map(
+        ([k, n]) =>
+          `<button id="aba-${k}" data-aba="${k}" aria-pressed="${aba === k}">${n} (${mem.filter((t) => grupo(t) === k).length})</button>`,
+      )
+      .join("")}</div>`;
+    $("lista").innerHTML =
+      (recado ? `<p class="${recado.erro ? "aviso" : "recado"}" role="status">${esc(recado.txt)}</p>` : "") +
+      (ls.map((t) => bilhete(t, 1)).join("") ||
+        `<p>${VAZIO[aba]}</p>${aba === "prox" ? '<div class="acts"><a class="btn vai" href="#compra">Comprar passagem</a></div>' : ""}`);
   }
-  // Entrada, dados e saída da conta do cliente, em Minhas passagens.
+  // Entrada, dados e saída da conta do cliente, em Minha conta.
   let contaFeita = "";
   function conta() {
     if (!temFb) return;
@@ -462,9 +495,9 @@
     contaFeita = chave;
     $("conta").innerHTML = u
       ? `<h2 tabindex="-1">Minha conta</h2><p>Você entrou como <b>${esc(u.displayName || u.email || "cliente")}</b>${u.displayName && u.email ? `<br><small>${esc(u.email)}</small>` : ""}</p>
-        <div class="acts"><a class="btn vai" href="#${compra ? "compra" : "reservas"}">${compra ? "Continuar a compra" : "Ver minhas passagens"}</a><button data-csair="1">Sair da conta</button></div>
+        <div class="acts"><a class="btn vai" href="#${compra ? "compra" : "reservas"}">${compra ? "Continuar a compra" : "Ver minhas compras"}</a><button data-csair="1">Sair da conta</button></div>
         <h3 class="sep">Meus dados para a compra</h3><p>Eles já aparecem preenchidos quando você compra.</p><form id="conta-form" class="zapform" novalidate><label>Nome completo<input id="conta-nome" autocomplete="name" maxlength="80" value="${esc(perfil.nome || u.displayName || "")}"></label><label>WhatsApp com DDD<input id="conta-zap" type="tel" autocomplete="tel" maxlength="24" placeholder="(11) 91234-5678" value="${perfil.zap ? esc(zapTxt(perfil.zap)) : ""}"></label><button class="go">Salvar</button></form><p id="conta-msg" role="status"></p>`
-      : `<div class="cartao"><h2 tabindex="-1">Entre para comprar</h2><p>${compra ? "Suas poltronas estão escolhidas. Entre para concluir a compra." : "Use sua conta Google para comprar e acompanhar suas passagens."}</p>${botaoGoogle()}<p class="s">É seu primeiro acesso? A conta é criada na hora. O Google nos informa só seu nome e e-mail, nunca sua senha.</p><a class="volta" href="#${compra ? "compra" : "inicio"}">${compra ? "Voltar para a compra" : "Voltar para as viagens"}</a></div>`;
+      : `<div class="cartao"><h2 tabindex="-1">Entre para comprar</h2><p>${compra ? "Suas poltronas estão escolhidas. Entre para concluir a compra." : "Use sua conta Google para comprar e acompanhar suas compras."}</p>${botaoGoogle()}<p class="s">É seu primeiro acesso? A conta é criada na hora. O Google nos informa só seu nome e e-mail, nunca sua senha.</p><a class="volta" href="#${compra ? "compra" : "inicio"}">${compra ? "Voltar para a compra" : "Voltar para as viagens"}</a></div>`;
   }
   // Preenche a compra com o que já está na conta.
   function preenche() {
@@ -843,7 +876,11 @@
     const conf = /^#conferir-([A-Z2-9]{6})$/.exec(location.hash),
       adm = location.hash === "#admin" || !!conf,
       ent = location.hash === "#entrar" && temFb,
-      era = document.body.classList.contains("adm") || document.body.classList.contains("ent");
+      res = location.hash === "#reservas" && temFb,
+      era = ["adm", "ent", "res"].some((c) => document.body.classList.contains(c));
+    // Minhas compras só abre para quem entrou.
+    if (res && !usuario && sabeUsuario) return void (location.hash = "entrar");
+    document.body.classList.toggle("res", res);
     document.body.classList.toggle("adm", adm);
     document.body.classList.toggle("ent", ent);
     if (adm) {
@@ -854,6 +891,11 @@
       scrollTo({ top: 0, behavior: "instant" });
       if (conf && admOk) $("adm-topo").scrollIntoView();
       else if (ev) $("admin").querySelector("h2").focus({ preventScroll: true });
+    } else if (res) {
+      recado = null;
+      lista();
+      scrollTo({ top: 0, behavior: "instant" });
+      if (ev) $("reservas").querySelector("h2").focus({ preventScroll: true });
     } else if (ent) {
       conta();
       scrollTo({ top: 0, behavior: "instant" });
@@ -1145,6 +1187,7 @@
       vai("lista");
     }
     if (d.can) {
+      recado = null;
       conf = d.can;
       lista();
     }
@@ -1152,13 +1195,23 @@
       conf = "";
       lista();
     }
+    if (d.aba) {
+      aba = d.aba;
+      conf = "";
+      recado = null;
+      lista();
+      $("aba-" + aba).focus();
+    }
     if (d.google) entraGoogle(b);
     if (d.csair) nuvem.sair();
     if (d.sim && temFb) {
       const t = mem.find((t) => t.cod === d.sim);
       conf = "";
       b.disabled = true;
-      nuvem.cancela(t).catch((x) => {
+      nuvem.cancela(t).then(() => {
+        recado = { txt: `Compra ${t.cod} cancelada. As poltronas foram liberadas.` };
+        lista();
+      }, (x) => {
         console.error(x);
         lista("Não foi possível cancelar. Confira a internet e se ainda faltam mais de 3 horas para a saída.");
       });
@@ -1209,8 +1262,12 @@
       n.usuario(async (u) => {
         const troca = usuario?.uid !== u?.uid;
         usuario = u;
+        sabeUsuario = true;
         confereAcesso();
         if (troca) {
+          carregou = false;
+          recado = null;
+          aba = "prox";
           paraMinhas?.();
           paraMinhas = null;
           mem = [];
@@ -1230,13 +1287,14 @@
           paraMinhas = n.ouveMinhas(
             u.uid,
             (l) => {
+              carregou = true;
               mem = l.map(arruma).sort((a, b) => (b.em || 0) - (a.em || 0));
               lista();
               if (S.v === "bilhete") pinta();
             },
             (e) => {
               console.error(e);
-              lista("Não foi possível carregar suas passagens. Atualize a página.");
+              lista("Não foi possível carregar suas compras. Atualize a página.");
             },
           );
         }
@@ -1245,6 +1303,7 @@
         // Entrou pela tela de login: segue para a compra ou para as passagens.
         if (u && troca && entrando) location.hash = S.v === "dados" && S.legs.length ? "compra" : "reservas";
         entrando = false;
+        if (!u && document.body.classList.contains("res")) rota();
       });
     })
     .catch(() => {

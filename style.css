@@ -1071,3 +1071,33 @@ header nav {
     margin-left: 0;
   }
 }
+
+/* Minhas compras: só aparece para quem entrou na conta */
+body.nuvem #reservas,
+body.res main > section {
+  display: none;
+}
+body.res #reservas {
+  display: block;
+  min-height: 62vh;
+}
+.abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0;
+}
+.abas [aria-pressed="true"] {
+  background: var(--deep);
+  border-color: var(--deep);
+  color: #fff;
+}
+.recado {
+  font-weight: 600;
+}
+@media (max-width: 460px) {
+  .abas button {
+    padding: 10px 12px;
+    font-size: 15px;
+  }
+}

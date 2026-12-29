@@ -12,7 +12,7 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap"
     />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=3" />
   </head>
   <body>
     <header>
@@ -20,7 +20,7 @@
         <a class="logo" href="#inicio">Rota Serena</a>
         <a class="entrar" id="entrar-topo" href="#entrar" hidden>Entrar</a>
         <nav aria-label="Principal">
-          <a href="#compra">Comprar</a><a href="#reservas">Minhas passagens</a
+          <a href="#compra">Comprar</a><a href="#reservas" id="nav-reservas" hidden>Minhas compras</a
           ><a href="#direitos">Seus direitos</a><a href="#empresa">A empresa</a>
         </nav>
       </div>
@@ -134,8 +134,9 @@
 
       <section class="band" id="reservas" style="background: var(--tint)">
         <div class="in">
-          <h2>Minhas passagens</h2>
-          <p>Consulte o código, a poltrona, a situação e o cancelamento das suas compras.</p>
+          <h2 tabindex="-1">Minhas compras</h2>
+          <p id="res-texto">Consulte o código, a poltrona, a situação e o cancelamento das suas compras.</p>
+          <div id="res-abas"></div>
           <div id="lista" style="--tint: var(--bg)"></div>
         </div>
       </section>
@@ -200,7 +201,7 @@
             <details>
               <summary>Como cancelo?</summary>
               <p>
-                Abra Minhas passagens e toque em Cancelar. O valor a devolver aparece antes de você confirmar.
+                Entre na sua conta, abra Minhas compras e toque em Cancelar. O valor a devolver aparece antes de você confirmar.
               </p>
             </details>
           </div>
@@ -304,7 +305,7 @@
     ></script>
     <script src="config.js"></script>
     <script src="firebase-config.js"></script>
-    <script src="nuvem.js"></script>
-    <script src="script.js"></script>
+    <script src="nuvem.js?v=3"></script>
+    <script src="script.js?v=3"></script>
   </body>
 </html>
