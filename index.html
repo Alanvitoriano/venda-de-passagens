@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Viação Rota Serena</title>
+    <meta
+      name="claude:search"
+      content="Site de empresa de ônibus para comprar passagens. A pessoa busca a viagem, escolhe a poltrona no mapa do ônibus, vê o preço completo, conclui uma compra de demonstração e recebe o bilhete. Também consulta e cancela reservas. Visual com ônibus vermelho na estrada, céu turquesa e letras de placa rodoviária."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="in">
+        <a class="logo" href="#inicio">Rota Serena</a>
+        <a class="entrar" id="entrar-topo" href="#entrar" hidden>Entrar</a>
+        <nav aria-label="Principal">
+          <a href="#compra">Comprar</a><a href="#reservas">Minhas passagens</a
+          ><a href="#direitos">Seus direitos</a><a href="#empresa">A empresa</a>
+        </nav>
+      </div>
+      <a class="cadeado" href="#admin" aria-label="Administração" title="Administração">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <path d="M7.5 11V7.5a4.5 4.5 0 0 1 9 0V11" fill="none" stroke="currentColor" stroke-width="2.2" />
+          <rect x="4.5" y="10.5" width="15" height="10.5" rx="2" fill="currentColor" />
+        </svg>
+      </a>
+    </header>
+    <main>
+      <section class="hero" id="inicio">
+        <div class="top">
+          <div class="in">
+            <h1>Compre sua passagem de ônibus</h1>
+            <p>Escolha a poltrona e veja o valor completo antes de pagar.</p>
+            <form id="busca" novalidate>
+              <label>Origem<select id="origem"></select></label
+              ><button type="button" id="troca" aria-label="Trocar origem e destino">⇄</button
+              ><label>Destino<select id="destino"></select></label>
+              <label class="d">Ida<input type="date" id="ida" /></label
+              ><label class="d2">Volta (opcional)<input type="date" id="volta" /></label>
+              <button class="go">Buscar viagens</button>
+              <p id="erro" role="alert"></p>
+            </form>
+          </div>
+        </div>
+        <svg
+          class="cena"
+          viewBox="0 0 1200 370"
+          preserveAspectRatio="xMidYMax slice"
+          role="img"
+          aria-label="Ônibus vermelho da Rota Serena em uma estrada entre serras"
+        >
+          <defs>
+            <linearGradient id="v" x2="0" y2="1">
+              <stop stop-color="#1d6872" />
+              <stop offset="1" stop-color="#0a3a42" />
+            </linearGradient>
+            <linearGradient id="c" x2="0" y2="1">
+              <stop stop-color="#ee5038" />
+              <stop offset="1" stop-color="#c92d18" />
+            </linearGradient>
+            <clipPath id="k">
+              <path d="M322 116q0-20 20-20h520q26 0 32 24l22 92v68q0 12-12 12H334q-12 0-12-12z" />
+            </clipPath>
+          </defs>
+          <circle cx="985" cy="105" r="48" fill="#fff6d8" />
+          <g id="fundo">
+          <path d="M0 220Q130 90 270 190T560 150T850 190T1200 120V370H0z" fill="#9dd6d3" />
+          <path d="M0 250Q180 150 370 230T760 215T1200 200V370H0z" fill="#5fb3ae" />
+          <path d="M0 285Q240 205 520 262T1200 240V370H0z" fill="#2b8580" />
+          <path d="M0 294H1200V370H0z" fill="#37474b" />
+          <path d="M0 294H1200V300H0z" fill="#e8eeea" />
+          <path d="M0 345H1200" stroke="#ffd95a" stroke-width="6" stroke-dasharray="70 46" />
+          </g>
+          <!-- A paisagem espelhada dos lados cobre monitores largos. -->
+          <use href="#fundo" transform="matrix(-1 0 0 1 1 0)" />
+          <use href="#fundo" transform="matrix(-1 0 0 1 2399 0)" />
+          <ellipse cx="625" cy="322" rx="320" ry="11" fill="#1b282b" />
+          <g clip-path="url(#k)">
+            <path d="M300 90H930V300H300z" fill="url(#c)" />
+            <path d="M300 90H930V104H300z" fill="#ff8a70" />
+            <path d="M300 252H930V300H300z" fill="#8f1d0d" />
+            <path d="M300 238Q520 200 640 252H300z" fill="#fff" />
+            <path d="M340 122H838V188H340z" fill="url(#v)" />
+            <path d="M856 122H888L911 212H856z" fill="url(#v)" />
+            <path d="M365 188L415 122H445L395 188zM600 188L650 122H700L650 188z" fill="#fff" opacity=".16" />
+          </g>
+          <g stroke="#c92d18" stroke-width="5">
+            <path d="M438 120V190M538 120V190M638 120V190M738 120V190" />
+          </g>
+          <rect
+            x="776"
+            y="122"
+            width="60"
+            height="164"
+            rx="5"
+            fill="#174f58"
+            stroke="#8f1d0d"
+            stroke-width="3"
+          />
+          <path d="M806 124V284" stroke="#8f1d0d" stroke-width="3" />
+          <text
+            x="560"
+            y="228"
+            font-family="Overpass,sans-serif"
+            font-weight="800"
+            font-size="31"
+            fill="#fff"
+          >
+            Rota Serena
+          </text>
+          <path d="M902 236h14v18h-14z" fill="#fff3bd" />
+          <path d="M322 226h9v30h-9z" fill="#ffb09f" />
+          <path d="M890 126q28-4 30 22v22" fill="none" stroke="#1b282b" stroke-width="6" />
+          <rect x="913" y="158" width="13" height="30" rx="4" fill="#1b282b" />
+          <g id="rodas"></g>
+        </svg>
+      </section>
+
+      <section class="band" id="compra">
+        <div class="in">
+          <ol class="passos" id="passos"></ol>
+          <div id="palco"></div>
+          <p class="s">
+            Horários, preços e lugares são exemplos. Esta versão não cobra e não emite passagens válidas.
+          </p>
+        </div>
+      </section>
+
+      <section class="band" id="reservas" style="background: var(--tint)">
+        <div class="in">
+          <h2>Minhas passagens</h2>
+          <p>Consulte o código, a poltrona, a situação e o cancelamento das suas compras.</p>
+          <div id="lista" style="--tint: var(--bg)"></div>
+        </div>
+      </section>
+
+      <section class="band" id="direitos">
+        <div class="in">
+          <h2>Seus direitos na viagem interestadual</h2>
+          <div class="nums">
+            <div>
+              <b>3 horas</b>
+              <p>antes da partida é o limite para desistir e pedir reembolso.</p>
+            </div>
+            <div>
+              <b>5%</b>
+              <p>do valor pago é o máximo que pode ser descontado na desistência.</p>
+            </div>
+            <div>
+              <b>30 dias</b>
+              <p>é o prazo para a empresa devolver o dinheiro.</p>
+            </div>
+            <div>
+              <b>30 kg</b>
+              <p>no bagageiro, mais 5 kg no porta-embrulhos, vão incluídos na passagem.</p>
+            </div>
+          </div>
+          <p>
+            Fonte:
+            <a
+              href="https://www.gov.br/antt/pt-br/assuntos/passageiros/viajantes/direitos-e-deveres/cartilha-direitos-e-deveres_supas_2021.pdf"
+              >cartilha de direitos e deveres da ANTT</a
+            >
+            e <a href="https://idec.org.br/print/24960">Idec</a>. Para reclamar à agência, ligue 166 ou
+            escreva para ouvidoria@antt.gov.br.
+          </p>
+        </div>
+      </section>
+
+      <section class="band" id="empresa">
+        <div class="in duas">
+          <div class="perg">
+            <h2 style="margin-bottom: 20px">Antes de comprar</h2>
+            <details open>
+              <summary>O preço muda no pagamento?</summary>
+              <p>Não. O valor da lista já soma a tarifa e a taxa de embarque. O resumo mostra cada parte.</p>
+            </details>
+            <details>
+              <summary>Quem tem 60 anos ou mais paga?</summary>
+              <p>
+                Quem tem 60 anos ou mais e renda de até dois salários mínimos pode ter gratuidade ou 50% de
+                desconto nas viagens interestaduais. Peça o Bilhete de Viagem do Idoso à empresa.
+              </p>
+            </details>
+            <details>
+              <summary>O que acontece com meus dados?</summary>
+              <p>
+                Você entra com sua conta Google, que nos informa seu nome e e-mail. Na compra, pedimos o nome de
+                quem viaja e um WhatsApp para contato. Esses dados ficam no Firebase, serviço do Google. Só você e
+                a empresa veem a sua compra. Para excluir seus dados, fale com a empresa. Não pedimos CPF nem
+                número de cartão.
+              </p>
+            </details>
+            <details>
+              <summary>Como cancelo?</summary>
+              <p>
+                Abra Minhas passagens e toque em Cancelar. O valor a devolver aparece antes de você confirmar.
+              </p>
+            </details>
+          </div>
+          <div>
+            <h2>Confira a empresa</h2>
+            <p>Compare estes dados com os registros oficiais antes de pagar.</p>
+            <dl class="dados">
+              <div>
+                <dt>Razão social</dt>
+                <dd>A preencher</dd>
+              </div>
+              <div>
+                <dt>CNPJ</dt>
+                <dd>A preencher</dd>
+              </div>
+              <div>
+                <dt>Autorização ANTT</dt>
+                <dd>A preencher</dd>
+              </div>
+              <div>
+                <dt>Endereço</dt>
+                <dd>A preencher</dd>
+              </div>
+              <div>
+                <dt>SAC e WhatsApp</dt>
+                <dd>A preencher</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="entrar"><div class="in" id="conta"></div></section>
+
+      <section class="band" id="admin">
+        <div class="in">
+          <h2 tabindex="-1">Administração</h2>
+          <p id="adm-so">Área só para a empresa. Vai comprar passagem? <a href="#entrar">Entre como cliente</a>.</p>
+          <form id="adm-login" class="login" novalidate hidden>
+            <h3 id="adm-titulo">Entrar</h3>
+            <p id="adm-ajuda"></p>
+            <label>E-mail<input id="adm-email" type="email" autocomplete="username" /></label>
+            <label>Senha<input id="adm-senha" type="password" autocomplete="current-password" /></label>
+            <label id="adm-conf" hidden
+              >Repita a senha<input id="adm-senha2" type="password" autocomplete="new-password"
+            /></label>
+            <button class="go">Entrar</button>
+          </form>
+          <p id="adm-erro" class="aviso" role="alert"></p>
+          <div id="adm-painel">
+          <div class="linha">
+            <p id="adm-origem"></p>
+            <div><button id="adm-sair" hidden>Sair</button></div>
+          </div>
+          <dl class="totais" id="adm-totais"></dl>
+
+          <h3>WhatsApp para receber as compras</h3>
+          <p>Quando o cliente conclui, o site envia os dados da compra para todos os números da lista.</p>
+          <p id="zap-estado"></p>
+          <form id="zap-form" class="zapform" novalidate>
+            <label>Nome do atendente<input id="zap-nome" maxlength="40" autocomplete="off" /></label>
+            <label
+              >WhatsApp com DDD<input id="zap-num" type="tel" placeholder="(11) 91234-5678" autocomplete="off"
+            /></label>
+            <button class="go">Adicionar</button>
+          </form>
+          <p id="zap-erro" class="aviso" role="alert"></p>
+          <div id="zap-lista"></div>
+
+          <h3>Lugares por viagem</h3>
+          <div class="filtros">
+            <label>Origem<select id="adm-de"></select></label>
+            <label>Destino<select id="adm-para"></select></label>
+            <label>Data<input type="date" id="adm-data" /></label>
+            <label>Saída<select id="adm-id"></select></label>
+          </div>
+          <div id="adm-mapa"></div>
+
+          <div class="linha" id="adm-topo">
+            <h3>Quem comprou</h3>
+            <div>
+              <label>Buscar por nome ou código<input type="search" id="adm-busca" autocomplete="off" /></label>
+            </div>
+          </div>
+          <div id="adm-compras"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="in">
+        <b>Viação Rota Serena</b><span>Nome provisório, site de demonstração</span
+        ><a href="#inicio">Voltar ao início</a>
+      </div>
+    </footer>
+
+    <script
+      src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"
+      integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k"
+      crossorigin="anonymous"
+    ></script>
+    <script src="config.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="nuvem.js"></script>
+    <script src="script.js"></script>
+  </body>
+</html>

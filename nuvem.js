@@ -1,0 +1,89 @@
+// Ligação com o Firebase: contas, compras, poltronas ocupadas e números de WhatsApp.
+// Quem pode ler e gravar cada coisa está em firestore.rules.
+window.iniciaNuvem = async (cfg) => {
+  const base = "https://www.gstatic.com/firebasejs/13.5.1/firebase-";
+  const [A, U, F] = await Promise.all(["app", "auth", "firestore"].map((m) => import(base + m + ".js")));
+  const app = A.initializeApp(cfg),
+    auth = U.getAuth(app),
+    db = F.getFirestore(app);
+  auth.languageCode = "pt-BR";
+  await auth.authStateReady();
+  const zap = F.doc(db, "config", "whatsapp"),
+    adm = F.doc(db, "config", "admin"),
+    compras = F.collection(db, "compras"),
+    lugares = F.collection(db, "lugares"),
+    lista = (s) =>
+      s.docs.map((d) => {
+        const v = d.data({ serverTimestamps: "estimate" });
+        return { ...v, id: d.id, em: v.em?.toMillis?.() };
+      });
+
+  return {
+    usuario: (fn) => U.onAuthStateChanged(auth, fn),
+    entrar: (email, senha) => U.signInWithEmailAndPassword(auth, email, senha),
+    entrarGoogle() {
+      const g = new U.GoogleAuthProvider();
+      g.setCustomParameters({ prompt: "select_account" });
+      return U.signInWithPopup(auth, g);
+    },
+    sair: () => U.signOut(auth),
+    // Lista de administradores. Sem internet não responde "não existe".
+    ouveAdmin: (fn, erro) =>
+      F.onSnapshot(
+        adm,
+        (s) => (s.exists() || !s.metadata.fromCache) && fn(s.data()?.uids || []),
+        erro,
+      ),
+    // Cria a conta (ou usa a que já existe com essa senha) e a registra como administradora.
+    async cadastrar(email, senha) {
+      let r;
+      try {
+        r = await U.createUserWithEmailAndPassword(auth, email, senha);
+      } catch (e) {
+        if (e.code !== "auth/email-already-in-use") throw e;
+        r = await U.signInWithEmailAndPassword(auth, email, senha);
+      }
+      await F.setDoc(adm, { uids: [r.user.uid] });
+    },
+    ouveZaps: (fn, erro) => F.onSnapshot(zap, (s) => fn(s.data()?.lista || []), erro),
+    salvaZaps: (lista) => F.setDoc(zap, { lista }),
+
+    // Dados do cliente
+    perfil: async (uid) => (await F.getDoc(F.doc(db, "usuarios", uid))).data() || {},
+    salvaPerfil: (uid, p) => F.setDoc(F.doc(db, "usuarios", uid), p),
+
+    // Compras
+    ouveMinhas: (uid, fn, erro) =>
+      F.onSnapshot(F.query(compras, F.where("uid", "==", uid)), (s) => fn(lista(s)), erro),
+    ouveTodas: (max, fn, erro) =>
+      F.onSnapshot(F.query(compras, F.orderBy("em", "desc"), F.limit(max)), (s) => fn(lista(s)), erro),
+    // Grava a compra e reserva as poltronas juntas: ou tudo dá certo, ou nada é gravado.
+    async compra(dados, vagas) {
+      const nova = F.doc(compras);
+      await F.runTransaction(db, async (tx) => {
+        const refs = vagas.map((v) => F.doc(lugares, v.viagem + "_" + v.n));
+        for (const s of await Promise.all(refs.map((r) => tx.get(r))))
+          if (s.exists()) throw Object.assign(new Error("Poltrona ocupada"), { code: "poltrona-ocupada" });
+        tx.set(nova, { ...dados, lugares: refs.map((r) => r.id), sit: "aguardando", em: F.serverTimestamp() });
+        refs.forEach((r, i) => tx.set(r, { ...vagas[i], c: nova.id }));
+      });
+      return nova.id;
+    },
+    // Cancela e libera as poltronas.
+    cancela(t) {
+      const b = F.writeBatch(db);
+      b.update(F.doc(compras, t.id), { sit: "cancelada", pagoAntes: t.sit === "pago" });
+      for (const l of t.lugares) b.delete(F.doc(lugares, l));
+      return b.commit();
+    },
+    situacao: (id, sit) => F.updateDoc(F.doc(compras, id), { sit }),
+
+    // Poltronas ocupadas das viagens de um dia
+    ouveLugares: (viagens, fn, erro) =>
+      F.onSnapshot(F.query(lugares, F.where("viagem", "in", viagens)), (s) => fn(s.docs.map((d) => d.data())), erro),
+    bloqueia: (viagem, n, sim) => {
+      const r = F.doc(lugares, viagem + "_" + n);
+      return sim ? F.setDoc(r, { viagem, n, bloq: true }) : F.deleteDoc(r);
+    },
+  };
+};
