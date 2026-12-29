@@ -729,24 +729,34 @@
   let paraTodas = null, // desliga a escuta de todas as compras
     paraMinhas = null,
     paraEquipe = null,
+    masters = [], // administradores que podem cadastrar outros, além do principal
     equipe = {}, // nome e e-mail dos administradores
     eqConf = ""; // administrador que está para ser retirado
+  // O principal é o primeiro da lista. Só ele escolhe quem é master.
+  const ehPrincipal = (id) => !!id && id === admins?.[0];
+  const ehMaster = (id) => ehPrincipal(id) || masters.includes(id);
   function admEquipe() {
     $("eq").hidden = !temFb;
     if (!temFb || !admins) return;
+    const meu = usuario?.uid,
+      dono = ehPrincipal(meu),
+      posso = ehMaster(meu);
+    $("eq-novo").hidden = !posso;
+    $("eq-op").hidden = !dono;
     $("eq-lista").innerHTML = `<ul class="zaps">${admins
       .map((id, i) => {
-        const eu = id === usuario?.uid,
+        const eu = id === meu,
           p = equipe[id] || {},
+          m = ehMaster(id),
           email = String(p.email || (eu && usuario.email) || "");
-        const acao = eu
-          ? ""
-          : i === 0
-            ? '<small>Não pode ser retirado</small>'
+        // Um master só mexe em administradores comuns; o principal mexe em todos.
+        const acao =
+          eu || i === 0 || !posso || (m && !dono)
+            ? ""
             : eqConf === id
               ? `<button class="mini go" data-eqsim="${esc(id)}">Confirmar retirada</button> <button class="mini" data-eqnao="1">Manter</button>`
-              : `${email ? `<button class="mini" data-eqsenha="${esc(email)}">Reenviar e-mail da senha</button> ` : ""}<button class="mini" data-eqtira="${esc(id)}">Retirar</button>`;
-        return `<li><span><b>${esc(p.nome || email || "Administrador")}</b>${i === 0 ? " (principal)" : ""}${eu ? " (você)" : ""}${p.nome && email ? `<br>${esc(email)}` : ""}</span><span>${acao}</span></li>`;
+              : `${dono ? `<button class="mini" data-eqm="${esc(id)}" data-v="${m ? 0 : 1}">${m ? "Tirar master" : "Tornar master"}</button> ` : ""}${email ? `<button class="mini" data-eqsenha="${esc(email)}">Reenviar e-mail da senha</button> ` : ""}<button class="mini" data-eqtira="${esc(id)}">Retirar</button>`;
+        return `<li><span><b>${esc(p.nome || email || "Administrador")}</b>${eu ? " (você)" : ""}${m ? ` <span class="selo">${i === 0 ? "Master principal" : "Master"}</span>` : ""}${p.nome && email ? `<br>${esc(email)}` : ""}</span><span>${acao}</span></li>`;
       })
       .join("")}</ul>`;
   }
@@ -769,7 +779,12 @@
     b.disabled = true;
     b.textContent = "Criando…";
     try {
-      const foi = await nuvem.novoAdmin({ nome, email, uid: antigo });
+      const foi = await nuvem.novoAdmin({
+        nome,
+        email,
+        uid: antigo,
+        master: ehPrincipal(usuario.uid) && $("eq-master").checked,
+      });
       $("eq-form").reset();
       fala(
         foi
@@ -785,7 +800,7 @@
           : /invalid-email/.test(c)
             ? "Escreva um e-mail válido."
             : /permission-denied/.test(c)
-              ? "O Firebase recusou. Confira se as regras novas foram publicadas."
+              ? "O Firebase recusou. Só um administrador master pode cadastrar outros."
               : "Não foi possível criar. Confira a internet e tente de novo.",
       );
     }
@@ -1070,6 +1085,7 @@
       grava(nuvem.tiraAdmin(d.eqsim));
       admEquipe();
     }
+    if (d.eqm) grava(nuvem.mudaMaster(d.eqm, d.v === "1"));
     if (d.eqsenha)
       nuvem.mandaSenha(d.eqsenha).then(
         () => ($("eq-msg").textContent = `E-mail enviado para ${d.eqsenha}.`),
@@ -1355,8 +1371,9 @@
         if (S.v === "bilhete") pinta();
         if (admOk) admZaps();
       }, console.error);
-      n.ouveAdmin((l) => {
+      n.ouveAdmin((l, m) => {
         admins = l;
+        masters = Array.isArray(m) ? m : [];
         confereAcesso();
       }, console.error);
       n.usuario(async (u) => {

@@ -32,7 +32,7 @@ window.iniciaNuvem = async (cfg) => {
     ouveAdmin: (fn, erro) =>
       F.onSnapshot(
         adm,
-        (s) => (s.exists() || !s.metadata.fromCache) && fn(s.data()?.uids || []),
+        (s) => (s.exists() || !s.metadata.fromCache) && fn(s.data()?.uids || [], s.data()?.master || []),
         erro,
       ),
     // Cria a conta (ou usa a que já existe com essa senha) e a registra como administradora.
@@ -50,12 +50,12 @@ window.iniciaNuvem = async (cfg) => {
     ouveEquipe: (fn, erro) => F.onSnapshot(equipe, (s) => fn(s.data() || {}), erro),
     // Cria a conta de um novo administrador e manda o e-mail para ele escolher a senha.
     // uid vem preenchido quando a pessoa já foi administradora antes.
-    async novoAdmin({ nome, email, uid }) {
+    async novoAdmin({ nome, email, uid, master }) {
       const inclui = (id) => {
         const b = F.writeBatch(db),
           eu = auth.currentUser;
         b.set(equipe, { [eu.uid]: { email: eu.email }, [id]: { nome, email } }, { merge: true });
-        b.update(adm, { uids: F.arrayUnion(id) });
+        b.update(adm, { uids: F.arrayUnion(id), ...(master && { master: F.arrayUnion(id) }) });
         return b.commit();
       };
       if (uid) await inclui(uid);
@@ -82,7 +82,8 @@ window.iniciaNuvem = async (cfg) => {
       );
     },
     mandaSenha: (email) => U.sendPasswordResetEmail(auth, email),
-    tiraAdmin: (uid) => F.updateDoc(adm, { uids: F.arrayRemove(uid) }),
+    tiraAdmin: (uid) => F.updateDoc(adm, { uids: F.arrayRemove(uid), master: F.arrayRemove(uid) }),
+    mudaMaster: (uid, sim) => F.updateDoc(adm, { master: sim ? F.arrayUnion(uid) : F.arrayRemove(uid) }),
     ouveZaps: (fn, erro) => F.onSnapshot(zap, (s) => fn(s.data()?.lista || []), erro),
     salvaZaps: (lista) => F.setDoc(zap, { lista }),
 
