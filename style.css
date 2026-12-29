@@ -1206,3 +1206,9 @@ body.res #reservas {
 #adm-velhas .acts {
   justify-content: center;
 }
+.link {
+  border: 0;
+  background: none;
+  color: var(--link);
+  text-decoration: underline;
+}

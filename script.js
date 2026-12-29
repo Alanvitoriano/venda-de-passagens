@@ -728,6 +728,7 @@
       ? "Primeiro acesso: crie a conta que vai administrar o site. Só é possível fazer isso uma vez."
       : "Use o e-mail e a senha do administrador.";
     $("adm-conf").hidden = !novoAdm;
+    $("adm-esqueci").hidden = novoAdm;
     $("adm-senha").autocomplete = novoAdm ? "new-password" : "current-password";
     if (!cadastrando) $("adm-login").querySelector("button").textContent = novoAdm ? "Criar conta" : "Entrar";
     $("adm-painel").hidden = !admOk;
@@ -917,7 +918,7 @@
         : /operation-not-allowed|configuration-not-found/.test(x.code || "")
           ? "Ative o login por E-mail/senha no Firebase, em Authentication."
           : /weak-password|password-does-not-meet/.test(x.code || "")
-            ? "Escolha uma senha mais forte."
+            ? "A senha precisa ter 10 caracteres ou mais. Se já tem conta, toque em Esqueci a senha para criar outra."
             : /credential|password|user-not-found|invalid-email/.test(x.code || "")
         ? "E-mail ou senha incorretos."
         : /too-many/.test(x.code || "")
@@ -925,6 +926,22 @@
           : "Não foi possível entrar. Confira a internet e a configuração do Firebase.";
     }
     b.disabled = false;
+  };
+  $("adm-esqueci").onclick = async () => {
+    const email = $("adm-email").value.trim(),
+      fala = (m) => ($("adm-erro").textContent = m);
+    if (!/^\S+@\S+\.\S+$/.test(email)) {
+      fala("Escreva seu e-mail acima e toque de novo em Esqueci a senha.");
+      return $("adm-email").focus();
+    }
+    try {
+      await (await nuvemP).mandaSenha(email);
+      // Não diz se o e-mail tem conta, para não ajudar quem está tentando adivinhar.
+      fala("Se este e-mail for de um administrador, ele vai receber uma mensagem para criar outra senha. Olhe também o spam.");
+    } catch (x) {
+      console.error(x);
+      fala("Não foi possível enviar agora. Tente de novo em alguns minutos.");
+    }
   };
   $("adm-sair").onclick = () => nuvem?.sair();
   function admZaps() {
